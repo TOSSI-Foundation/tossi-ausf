@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	ausfctx "github.com/omec-project/ausf/context"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 func TestGetNfProfile_WhenContextIsNil_ThenReturnsError(t *testing.T) {

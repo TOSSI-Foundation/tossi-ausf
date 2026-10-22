@@ -18,11 +18,11 @@ import (
 	ausf_context "github.com/omec-project/ausf/context"
 	"github.com/omec-project/ausf/logger"
 	stats "github.com/omec-project/ausf/metrics"
-	"github.com/omec-project/openapi/v2"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/openapi/v2/utils"
-	"github.com/omec-project/util/httpwrapper"
-	"github.com/omec-project/util/ueauth"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
+	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/Shiva-Marshall/Tossi-libs/util/ueauth"
 )
 
 const (

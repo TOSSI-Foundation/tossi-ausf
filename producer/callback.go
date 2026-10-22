@@ -12,10 +12,10 @@ import (
 	"github.com/omec-project/ausf/consumer"
 	ausfContext "github.com/omec-project/ausf/context"
 	"github.com/omec-project/ausf/logger"
-	"github.com/omec-project/openapi/v2/models"
-	nrfCache "github.com/omec-project/openapi/v2/nrfcache"
-	"github.com/omec-project/openapi/v2/utils"
-	"github.com/omec-project/util/httpwrapper"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	nrfCache "github.com/Shiva-Marshall/Tossi-libs/openapi/nrfcache"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
+	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
 )
 
 var NRFCacheRemoveNfProfileFromNrfCache = nrfCache.RemoveNfProfileFromNrfCache

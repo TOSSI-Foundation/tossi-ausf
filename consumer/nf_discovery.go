@@ -12,10 +12,10 @@ import (
 
 	ausfContext "github.com/omec-project/ausf/context"
 	"github.com/omec-project/ausf/logger"
-	"github.com/omec-project/openapi/v2"
-	"github.com/omec-project/openapi/v2/Nnrf_NFDiscovery"
-	"github.com/omec-project/openapi/v2/models"
-	nrfCache "github.com/omec-project/openapi/v2/nrfcache"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	nrfCache "github.com/Shiva-Marshall/Tossi-libs/openapi/nrfcache"
 )
 
 var (
