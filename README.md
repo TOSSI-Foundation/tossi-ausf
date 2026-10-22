@@ -26,7 +26,6 @@ and the serving network name and the 5G AKA is selected. The NF Service Consumer
 2. Nausf_UEAuthentication (Authentication and Key Agreement)
 3. Provides service on SBI interface Nausf
 
-Compliance of the 5G Network functions can be found at [5G Compliance](https://docs.sd-core.opennetworking.org/main/overview/3gpp-compliance-5g.html)
 
 ## AUSF flow diagram
 ![AUSF Flow Diagram](/docs/images/README-AUSF.png)
@@ -57,5 +56,4 @@ Check the official guide for installing root CA certificates on Ubuntu:
 
 ## Reach out to us through
 
-1. #sdcore-dev channel in [ONF Community Slack](https://aether5g-project.slack.com)
-2. Raise Github [issues](https://github.com/omec-project/ausf/issues/new)
+Raise a GitHub issue in this repository.
