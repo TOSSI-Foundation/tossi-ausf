@@ -19,13 +19,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nudm_UEAU"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/bronze1man/radius"
 	"github.com/omec-project/ausf/consumer"
 	ausf_context "github.com/omec-project/ausf/context"
 	"github.com/omec-project/ausf/logger"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nudm_UEAU"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 var (

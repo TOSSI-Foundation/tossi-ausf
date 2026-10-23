@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omec-project/ausf/consumer"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/omec-project/ausf/consumer"
 )
 
 func startRegistrationServiceForTest(t *testing.T, ch <-chan []models.PlmnId) (context.CancelFunc, <-chan struct{}) {

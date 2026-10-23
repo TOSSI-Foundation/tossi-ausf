@@ -10,13 +10,13 @@ package callback
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
-	"github.com/omec-project/ausf/logger"
-	"github.com/omec-project/ausf/producer"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
 	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/gin-gonic/gin"
+	"github.com/omec-project/ausf/logger"
+	"github.com/omec-project/ausf/producer"
 )
 
 func HTTPNfSubscriptionStatusNotify(c *gin.Context) {

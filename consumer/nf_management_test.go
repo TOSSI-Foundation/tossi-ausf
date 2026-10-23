@@ -6,8 +6,8 @@ package consumer
 import (
 	"testing"
 
-	ausfctx "github.com/omec-project/ausf/context"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	ausfctx "github.com/omec-project/ausf/context"
 )
 
 func TestGetNfProfile_WhenContextIsNil_ThenReturnsError(t *testing.T) {
