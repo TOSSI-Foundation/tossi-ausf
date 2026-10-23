@@ -11,10 +11,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/google/uuid"
 	"github.com/omec-project/ausf/factory"
 	"github.com/omec-project/ausf/logger"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 func InitAusfContext(context *AUSFContext) {

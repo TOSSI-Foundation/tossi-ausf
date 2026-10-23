@@ -9,10 +9,10 @@ import (
 	"sync"
 	"testing"
 
-	ausf_context "github.com/omec-project/ausf/context"
-	"github.com/omec-project/ausf/factory"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nudm_UEAU"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	ausf_context "github.com/omec-project/ausf/context"
+	"github.com/omec-project/ausf/factory"
 )
 
 const (

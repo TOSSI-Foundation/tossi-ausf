@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/omec-project/ausf/logger"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/omec-project/ausf/logger"
 )
 
 type AUSFContext struct {
