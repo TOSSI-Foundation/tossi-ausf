@@ -10,11 +10,11 @@ import (
 	"net/http"
 	"strings"
 
-	ausfContext "github.com/omec-project/ausf/context"
-	"github.com/omec-project/ausf/logger"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFManagement"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	ausfContext "github.com/omec-project/ausf/context"
+	"github.com/omec-project/ausf/logger"
 )
 
 const errServerNoResponse = "server no response"
