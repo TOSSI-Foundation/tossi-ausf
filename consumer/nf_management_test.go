@@ -6,7 +6,7 @@ package consumer
 import (
 	"testing"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	ausfctx "github.com/omec-project/ausf/context"
 )
 

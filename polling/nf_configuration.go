@@ -9,13 +9,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"io"
 	"net/http"
 	"reflect"
 	"strings"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/omec-project/ausf/logger"
 )
 
@@ -42,17 +43,17 @@ func StartPollingService(ctx context.Context, webuiUri string, plmnConfigChan ch
 	}
 	interval := initialPollingInterval
 	pollingEndpoint := webuiUri + pollingPath
-	logger.PollConfigLog.Infof("Started polling service on %s every %v", pollingEndpoint, initialPollingInterval)
+	logger.PollConfigLog.Infow("Polling the NMS for configuration", "url", pollingEndpoint, "every", initialPollingInterval)
 	for {
 		select {
 		case <-ctx.Done():
-			logger.PollConfigLog.Infoln("Polling service shutting down")
+			logger.PollConfigLog.Infow("NMS configuration polling stopped")
 			return
 		case <-time.After(interval):
 			newPlmnConfig, err := fetchPlmnConfig(&poller, pollingEndpoint)
 			if err != nil {
 				interval = minDuration(interval*time.Duration(pollingBackoffFactor), pollingMaxBackoff)
-				logger.PollConfigLog.Errorf("Polling error. Retrying in %v: %+v", interval, err)
+				logger.PollConfigLog.Errorw("Polling error. Retrying", "interval", tossilog.Text(interval), "error", err)
 				continue
 			}
 			interval = initialPollingInterval
@@ -108,11 +109,11 @@ func (p *nfConfigPoller) fetchPlmnConfig(pollingEndpoint string) ([]models.PlmnI
 
 func (p *nfConfigPoller) handlePolledPlmnConfig(newPlmnConfig []models.PlmnId) {
 	if reflect.DeepEqual(p.currentPlmnConfig, newPlmnConfig) {
-		logger.PollConfigLog.Debugf("PLMN config did not change %+v", newPlmnConfig)
+		logger.PollConfigLog.Debugw("PLMN config did not change", "new_plmn_config", tossilog.Lazy(newPlmnConfig))
 		return
 	}
 	p.currentPlmnConfig = newPlmnConfig
-	logger.PollConfigLog.Infof("PLMN config changed. New PLMN ID list: %+v", p.currentPlmnConfig)
+	logger.PollConfigLog.Infow("Plmn configuration changed by the NMS", "config", fmt.Sprintf("%+v", p.currentPlmnConfig))
 	p.plmnConfigChan <- p.currentPlmnConfig
 }
 

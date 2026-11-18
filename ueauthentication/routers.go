@@ -20,16 +20,15 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	utilLogger "github.com/Shiva-Marshall/Tossi-libs/util/logger"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/ausf/logger"
 )
 
 const (
-	getRequestBodyErr = "Get Request Body error: %+v"
-	applicationJSON   = "application/json"
-	requestBodyLog    = "[Request Body] "
+	applicationJSON = "application/json"
+	requestBodyLog  = "[Request Body] "
 )
 
 // Route is the information for every URI.

@@ -19,9 +19,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nudm_UEAU"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFDiscovery"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nudm_UEAU"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/bronze1man/radius"
 	"github.com/omec-project/ausf/consumer"
 	ausf_context "github.com/omec-project/ausf/context"
@@ -74,7 +74,7 @@ func CalculateAtMAC(key []byte, input []byte) []byte {
 	// keyed with K_aut
 	h := hmac.New(sha256.New, key)
 	if _, err := h.Write(input); err != nil {
-		logger.EapAuthComfirmLog.Errorln(err.Error())
+		logger.EapAuthComfirmLog.Errorw("Calculate at MAC failed", "error", err)
 	}
 	sha := string(h.Sum(nil))
 	return []byte(sha[:16])
@@ -141,7 +141,7 @@ func EapEncodeAttribute(attributeType string, data string) (string, error) {
 		return string(b[:]), nil
 
 	default:
-		logger.EapAuthComfirmLog.Errorf("UNKNOWN attributeType %s\n", attributeType)
+		logger.EapAuthComfirmLog.Errorw("UNKNOWN attributeType", "attribute_type", attributeType)
 		return "", nil
 	}
 
@@ -160,7 +160,7 @@ func eapAkaPrimePrf(ikPrime string, ckPrime string, identity string) (string, st
 
 	var key []byte
 	if keyTmp, err := hex.DecodeString(keyAp); err != nil {
-		logger.EapAuthComfirmLog.Warnf("Decode key AP failed: %+v", err)
+		logger.EapAuthComfirmLog.Warnw("Could not decode the AP key", "error", err)
 	} else {
 		key = keyTmp
 	}
@@ -180,7 +180,7 @@ func eapAkaPrimePrf(ikPrime string, ckPrime string, identity string) (string, st
 
 		// Write Data to it
 		if _, err := h.Write(s); err != nil {
-			logger.EapAuthComfirmLog.Errorln(err.Error())
+			logger.EapAuthComfirmLog.Errorw("EAP AKA prime prf failed", "error", err)
 		}
 
 		// Get result and encode as hexadecimal string
@@ -200,10 +200,10 @@ func eapAkaPrimePrf(ikPrime string, ckPrime string, identity string) (string, st
 func checkMACintegrity(offset int, expectedMacValue []byte, packet []byte, Kautn string) bool {
 	eapDecode, decodeErr := radius.EapDecode(packet)
 	if decodeErr != nil {
-		logger.EapAuthComfirmLog.Infoln(decodeErr.Error())
+		logger.EapAuthComfirmLog.Infow("Check MA cintegrity", "error", decodeErr)
 	}
 	if zeroBytes, err := hex.DecodeString("00000000000000000000000000000000"); err != nil {
-		logger.EapAuthComfirmLog.Warnf("Decode error: %+v", err)
+		logger.EapAuthComfirmLog.Warnw("Could not decode the EAP message", "error", err)
 	} else {
 		copy(eapDecode.Data[offset+4:offset+20], zeroBytes)
 	}
@@ -233,24 +233,24 @@ func decodeResMac(packetData []byte, wholePacket []byte, Kautn string) ([]byte, 
 
 		switch attributeType {
 		case ausf_context.AT_RES_ATTRIBUTE:
-			logger.EapAuthComfirmLog.Infoln("Detect AT_RES attribute")
+			logger.EapAuthComfirmLog.Infow("EAP attribute received: AT_RES")
 			detectRes = true
 			resLength := int(uint(dataArray[3+i]) | uint(dataArray[2+i])<<8)
 			RES = dataArray[4+i : 4+i+attributeLength-4]
 			byteRes := padZeros(RES, resLength)
 			RES = byteRes
 		case ausf_context.AT_MAC_ATTRIBUTE:
-			logger.EapAuthComfirmLog.Infoln("Detect AT_MAC attribute")
+			logger.EapAuthComfirmLog.Infow("EAP attribute received: AT_MAC")
 			detectMac = true
 			macStr := string(dataArray[4+i : 20+i])
 			if checkMACintegrity(i, []byte(macStr), wholePacket, Kautn) {
-				logger.EapAuthComfirmLog.Infoln("check MAC integrity succeed")
+				logger.EapAuthComfirmLog.Infow("EAP MAC check passed")
 				macCorrect = true
 			} else {
-				logger.EapAuthComfirmLog.Infoln("check MAC integrity failed")
+				logger.EapAuthComfirmLog.Infow("EAP MAC check failed")
 			}
 		default:
-			logger.EapAuthComfirmLog.Infof("Detect unknown attribute with type %d", attributeType)
+			logger.EapAuthComfirmLog.Infow("Unknown EAP attribute", "type", attributeType)
 		}
 	}
 	if detectRes && detectMac && macCorrect {
@@ -268,7 +268,7 @@ func ConstructFailEapAkaNotification(oldPktId uint8) string {
 	attribute := attrNum + "01" + "4000"
 	var attrHex []byte
 	if attrHexTmp, err := hex.DecodeString(attribute); err != nil {
-		logger.EapAuthComfirmLog.Warnf("Decode attribute failed: %+v", err)
+		logger.EapAuthComfirmLog.Warnw("Could not decode an EAP attribute", "error", err)
 	} else {
 		attrHex = attrHexTmp
 	}
@@ -300,12 +300,12 @@ func GetUdmUrl(nrfUri string) string {
 	}
 	res, err := consumer.SendSearchNFInstances(nrfUri, models.NFTYPE_UDM, models.NFTYPE_AUSF, configureSearchUDMRequest)
 	if err != nil {
-		logger.UeAuthPostLog.Errorln("[Search UDM UEAU] ", err.Error())
+		logger.UeAuthPostLog.Errorw("[Search UDM UEAU]", "error", err)
 	}
 	if res == nil || len(res.NfInstances) == 0 {
 		directRes, directErr := consumer.SendNfDiscoveryToNrf(context.Background(), nrfUri, models.NFTYPE_UDM, models.NFTYPE_AUSF, configureSearchUDMRequest)
 		if directErr != nil {
-			logger.UeAuthPostLog.Errorln("[Direct Search UDM UEAU] ", directErr.Error())
+			logger.UeAuthPostLog.Errorw("[Direct Search UDM UEAU]", "error", directErr)
 		}
 		if directRes != nil {
 			res = directRes
@@ -335,9 +335,9 @@ func GetUdmUrl(nrfUri string) string {
 				}
 			}
 		}
-		logger.UeAuthPostLog.Errorln("[search UDM UEAU] no usable UDM service endpoints found")
+		logger.UeAuthPostLog.Errorw("[search UDM UEAU] no usable UDM service endpoints found")
 	} else {
-		logger.UeAuthPostLog.Errorln("[search UDM UEAU] len(NfInstances) = 0")
+		logger.UeAuthPostLog.Errorw("[search UDM UEAU] len(NfInstances) = 0")
 	}
 	return udmUrl
 }
@@ -384,7 +384,7 @@ func sendAuthResultToUDM(id string, authType models.AuthType, success bool, serv
 	if resp != nil && resp.Body != nil {
 		defer func() {
 			if rspCloseErr := resp.Body.Close(); rspCloseErr != nil {
-				logger.UeAuthPostLog.Errorf("ConfirmAuthAPI response body cannot close: %+v", rspCloseErr)
+				logger.UeAuthPostLog.Errorw("ConfirmAuthAPI response body cannot close", "error", rspCloseErr)
 			}
 		}()
 	}
@@ -403,7 +403,7 @@ func deleteAuthResultFromUDM(supi, authEventID string, authType models.AuthType,
 	if resp != nil && resp.Body != nil {
 		defer func() {
 			if rspCloseErr := resp.Body.Close(); rspCloseErr != nil {
-				logger.UeAuthPostLog.Errorf("DeleteAuthAPI response body cannot close: %+v", rspCloseErr)
+				logger.UeAuthPostLog.Errorw("DeleteAuthAPI response body cannot close", "error", rspCloseErr)
 			}
 		}()
 	}
@@ -413,14 +413,14 @@ func deleteAuthResultFromUDM(supi, authEventID string, authType models.AuthType,
 func logConfirmFailureAndInformUDM(id string, authType models.AuthType, servingNetworkName, errStr, udmUrl string) {
 	switch authType {
 	case models.AUTHTYPE__5_G_AKA:
-		logger.Auth5gAkaComfirmLog.Infoln(errStr)
+		logger.Auth5gAkaComfirmLog.Infow("Log confirm failure and inform UDM", "error", errStr)
 		if sendErr := sendAuthResultToUDM(id, authType, false, servingNetworkName, udmUrl); sendErr != nil {
-			logger.Auth5gAkaComfirmLog.Infoln(sendErr.Error())
+			logger.Auth5gAkaComfirmLog.Infow("Log confirm failure and inform UDM", "error", sendErr)
 		}
 	case models.AUTHTYPE_EAP_AKA_PRIME:
-		logger.EapAuthComfirmLog.Infoln(errStr)
+		logger.EapAuthComfirmLog.Infow("Log confirm failure and inform UDM", "error", errStr)
 		if sendErr := sendAuthResultToUDM(id, authType, false, servingNetworkName, udmUrl); sendErr != nil {
-			logger.EapAuthComfirmLog.Infoln(sendErr.Error())
+			logger.EapAuthComfirmLog.Infow("Log confirm failure and inform UDM", "error", sendErr)
 		}
 	}
 }
