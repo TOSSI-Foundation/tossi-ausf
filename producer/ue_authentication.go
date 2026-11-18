@@ -10,15 +10,16 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"math/big"
 	"net/http"
 	"strings"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
-	"github.com/Shiva-Marshall/Tossi-libs/util/ueauth"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/ueauth"
 	"github.com/bronze1man/radius"
 	ausf_context "github.com/omec-project/ausf/context"
 	"github.com/omec-project/ausf/logger"
@@ -60,7 +61,7 @@ func GenerateRandomNumber() (uint8, error) {
 }
 
 func HandleEapAuthComfirmRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.EapAuthComfirmLog.Infoln("EapAuthConfirmRequest")
+	logger.EapAuthComfirmLog.Infow("EAP-AKA' confirmation received")
 
 	updateEapSession := request.Body.(models.EapSession)
 	eapSessionID := request.Params["authCtxId"]
@@ -77,7 +78,7 @@ func HandleEapAuthComfirmRequest(request *httpwrapper.Request) *httpwrapper.Resp
 }
 
 func HandleAuth5gAkaComfirmRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.Auth5gAkaComfirmLog.Infoln("Auth5gAkaComfirmRequest")
+	logger.Auth5gAkaComfirmLog.Infow("5G AKA confirmation received")
 	updateConfirmationData := request.Body.(models.ConfirmationData)
 	ConfirmationDataResponseID := request.Params["authCtxId"]
 
@@ -92,8 +93,9 @@ func HandleAuth5gAkaComfirmRequest(request *httpwrapper.Request) *httpwrapper.Re
 }
 
 func HandleUeAuthPostRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.UeAuthPostLog.Infoln("HandleUeAuthPostRequest")
 	updateAuthenticationInfo := request.Body.(models.AuthenticationInfo)
+	logger.UeAuthPostLog.Infow("UE authentication requested", "ue_id", updateAuthenticationInfo.SupiOrSuci,
+		"serving_network", updateAuthenticationInfo.ServingNetworkName)
 
 	response, locationURI, problemDetails := UeAuthPostRequestProcedure(updateAuthenticationInfo)
 	respHeader := make(http.Header)
@@ -224,10 +226,10 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 	servingNetworkAuthorized := ausf_context.IsServingNetworkAuthorized(snName)
 	if !servingNetworkAuthorized {
 		problemDetails := utils.ProblemDetailsWithCause("Serving network not authorized", http.StatusForbidden, "", SERVING_NETWORK_NOT_AUTHORIZED_ERROR)
-		logger.UeAuthPostLog.Infoln("403 forbidden: serving network NOT AUTHORIZED")
+		logger.UeAuthPostLog.Infow("UE authentication refused: serving network not authorized", "serving_network", snName)
 		return nil, "", problemDetails
 	}
-	logger.UeAuthPostLog.Infoln("serving network authorized")
+	logger.UeAuthPostLog.Infow("Serving network authorized", "serving_network", snName)
 
 	responseBody.SetServingNetworkName(snName)
 	authInfoReq.ServingNetworkName = snName
@@ -235,13 +237,13 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 	authInfoReq.AusfInstanceId = self.GetSelfID()
 
 	if updateAuthenticationInfo.ResynchronizationInfo != nil {
-		logger.UeAuthPostLog.Warnln("Auts:", updateAuthenticationInfo.ResynchronizationInfo.Auts)
+		logger.UeAuthPostLog.Warnw("Resynchronisation asked by the UE (AUTS received)")
 		ausfCurrentSupi := ausf_context.GetSupiFromSuciSupiMap(supiOrSuci)
-		logger.UeAuthPostLog.Warnln(ausfCurrentSupi)
+		logger.UeAuthPostLog.Warnw("UE auth post request procedure failed", "ausf_current_supi", tossilog.Text(ausfCurrentSupi))
 		ausfCurrentContext := ausf_context.GetAusfUeContext(ausfCurrentSupi)
-		logger.UeAuthPostLog.Warnln(ausfCurrentContext.Rand)
+		logger.UeAuthPostLog.Warnw("UE auth post request procedure failed")
 		updateAuthenticationInfo.ResynchronizationInfo.Rand = ausfCurrentContext.Rand
-		logger.UeAuthPostLog.Warnln("Rand:", updateAuthenticationInfo.ResynchronizationInfo.Rand)
+		logger.UeAuthPostLog.Warnw("Resynchronisation: the RAND of the failed vector goes back to the UDM")
 		authInfoReq.ResynchronizationInfo = updateAuthenticationInfo.ResynchronizationInfo
 	}
 
@@ -253,11 +255,11 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 			return
 		}
 		if rspCloseErr := rsp.Body.Close(); rspCloseErr != nil {
-			logger.UeAuthPostLog.Errorf("GenerateAuthDataApi response body cannot close: %+v", rspCloseErr)
+			logger.UeAuthPostLog.Errorw("GenerateAuthDataApi response body cannot close", "error", rspCloseErr)
 		}
 	}()
 	if err != nil {
-		logger.UeAuthPostLog.Infoln(err.Error())
+		logger.UeAuthPostLog.Infow("UE auth post request procedure", "error", err)
 		if authInfoResult == nil || authInfoResult.AuthenticationVector == nil {
 			return nil, "", utils.ProblemDetailsWithCause("AV generation problem", http.StatusInternalServerError, "", AV_GENERATION_PROBLEM_ERROR)
 		} else {
@@ -275,31 +277,31 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 	putLink := locationURI
 	switch authInfoResult.AuthType {
 	case models.AUTHTYPE__5_G_AKA:
-		logger.UeAuthPostLog.Infoln("use 5G AKA auth method")
+		logger.UeAuthPostLog.Infow("Authentication method: 5G AKA")
 		putLink += "/5g-aka-confirmation"
 
 		// Derive HXRES* from XRES*
 		concat := authInfoResult.AuthenticationVector.Av5GHeAka.GetRand() + authInfoResult.AuthenticationVector.Av5GHeAka.GetXresStar()
 		hxresStarBytes, err := hex.DecodeString(concat)
 		if err != nil {
-			logger.Auth5gAkaComfirmLog.Warnf("decode error: %+v", err)
+			logger.Auth5gAkaComfirmLog.Warnw("Could not decode the authentication data", "error", err)
 			return nil, "", utils.ProblemDetailsWithCause("AV generation problem", http.StatusInternalServerError, "Failed to derive HXRES*", AV_GENERATION_PROBLEM_ERROR)
 		}
 		hxresStarAll := sha256.Sum256(hxresStarBytes)
 		hxresStar := hex.EncodeToString(hxresStarAll[16:]) // last 128 bits
-		logger.Auth5gAkaComfirmLog.Infof("XresStar = %s", authInfoResult.AuthenticationVector.Av5GHeAka.GetXresStar())
+		logger.Auth5gAkaComfirmLog.Infow("Expected response (XRES*) received from the UDM")
 
 		// Derive Kseaf from Kausf
 		Kausf := authInfoResult.AuthenticationVector.Av5GHeAka.GetKausf()
 		ausfDecode, err := hex.DecodeString(Kausf)
 		if err != nil {
-			logger.Auth5gAkaComfirmLog.Warnf("AUSF decode failed: %+v", err)
+			logger.Auth5gAkaComfirmLog.Warnw("AUSF could not decode the authentication data", "error", err)
 			return nil, "", utils.ProblemDetailsWithCause("AV generation problem", http.StatusInternalServerError, "Failed to decode Kausf", AV_GENERATION_PROBLEM_ERROR)
 		}
 		P0 := []byte(snName)
 		Kseaf, err := ueauth.GetKDFValue(ausfDecode, ueauth.FC_FOR_KSEAF_DERIVATION, P0, ueauth.KDFLen(P0))
 		if err != nil {
-			logger.Auth5gAkaComfirmLog.Error(err)
+			logger.Auth5gAkaComfirmLog.Errorw("UE auth post request procedure failed", "error", err)
 			return nil, "", utils.ProblemDetailsWithCause("AV generation problem", http.StatusInternalServerError, "Failed to derive Kseaf", AV_GENERATION_PROBLEM_ERROR)
 		}
 		ausfUeContext.XresStar = authInfoResult.AuthenticationVector.Av5GHeAka.GetXresStar()
@@ -317,7 +319,7 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 
 		responseBody.SetVar5gAuthData(av5gAkaCtx)
 	case models.AUTHTYPE_EAP_AKA_PRIME:
-		logger.UeAuthPostLog.Infoln("use EAP-AKA' auth method")
+		logger.UeAuthPostLog.Infow("Authentication method: EAP-AKA'")
 		putLink += "/eap-session"
 
 		identity := ueid
@@ -336,13 +338,13 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 		Kausf := EMSK[0:32]
 		ausfUeContext.Kausf = Kausf
 		if ausfDecode, err := hex.DecodeString(Kausf); err != nil {
-			logger.Auth5gAkaComfirmLog.Warnf("AUSF decode failed: %+v", err)
+			logger.Auth5gAkaComfirmLog.Warnw("AUSF could not decode the authentication data", "error", err)
 			return nil, "", utils.ProblemDetailsWithCause("AV generation problem", http.StatusInternalServerError, "Failed to decode Kausf", AV_GENERATION_PROBLEM_ERROR)
 		} else {
 			P0 := []byte(snName)
 			Kseaf, err := ueauth.GetKDFValue(ausfDecode, ueauth.FC_FOR_KSEAF_DERIVATION, P0, ueauth.KDFLen(P0))
 			if err != nil {
-				logger.Auth5gAkaComfirmLog.Error(err)
+				logger.Auth5gAkaComfirmLog.Errorw("UE auth post request procedure failed", "error", err)
 				return nil, "", utils.ProblemDetailsWithCause("AV generation problem", http.StatusInternalServerError, "Failed to derive Kseaf", AV_GENERATION_PROBLEM_ERROR)
 			}
 			ausfUeContext.Kseaf = hex.EncodeToString(Kseaf)
@@ -351,34 +353,34 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 		var eapPkt radius.EapPacket
 		randIdentifier, err := GenerateRandomNumber()
 		if err != nil {
-			logger.Auth5gAkaComfirmLog.Warnf("generate random number failed: %+v", err)
+			logger.Auth5gAkaComfirmLog.Warnw("Could not generate a random number", "error", err)
 		}
 		eapPkt.Identifier = randIdentifier
 		eapPkt.Code = radius.EapCode(1)
 		eapPkt.Type = radius.EapType(50) // according to RFC5448 6.1
 		var atRand, atAutn, atKdf, atKdfInput, atMAC string
 		if atRandTmp, err := EapEncodeAttribute("AT_RAND", RAND); err != nil {
-			logger.Auth5gAkaComfirmLog.Warnf("EAP encode RAND failed: %+v", err)
+			logger.Auth5gAkaComfirmLog.Warnw("Could not encode the EAP RAND", "error", err)
 		} else {
 			atRand = atRandTmp
 		}
 		if atAutnTmp, err := EapEncodeAttribute("AT_AUTN", AUTN); err != nil {
-			logger.Auth5gAkaComfirmLog.Warnf("EAP encode AUTN failed: %+v", err)
+			logger.Auth5gAkaComfirmLog.Warnw("Could not encode the EAP AUTN", "error", err)
 		} else {
 			atAutn = atAutnTmp
 		}
 		if atKdfTmp, err := EapEncodeAttribute("AT_KDF", snName); err != nil {
-			logger.Auth5gAkaComfirmLog.Warnf("EAP encode KDF failed: %+v", err)
+			logger.Auth5gAkaComfirmLog.Warnw("Could not encode the EAP KDF", "error", err)
 		} else {
 			atKdf = atKdfTmp
 		}
 		if atKdfInputTmp, err := EapEncodeAttribute("AT_KDF_INPUT", snName); err != nil {
-			logger.Auth5gAkaComfirmLog.Warnf("EAP encode KDF failed: %+v", err)
+			logger.Auth5gAkaComfirmLog.Warnw("Could not encode the EAP KDF", "error", err)
 		} else {
 			atKdfInput = atKdfInputTmp
 		}
 		if atMACTmp, err := EapEncodeAttribute("AT_MAC", ""); err != nil {
-			logger.Auth5gAkaComfirmLog.Warnf("EAP encode MAC failed: %+v", err)
+			logger.Auth5gAkaComfirmLog.Warnw("Could not encode the EAP MAC", "error", err)
 		} else {
 			atMAC = atMACTmp
 		}
@@ -391,7 +393,7 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 		atMacNum := fmt.Sprintf("%02x", ausf_context.AT_MAC_ATTRIBUTE)
 		var atMACfirstRow []byte
 		if atMACfirstRowTmp, err := hex.DecodeString(atMacNum + "05" + "0000"); err != nil {
-			logger.Auth5gAkaComfirmLog.Warnf("MAC decode failed: %+v", err)
+			logger.Auth5gAkaComfirmLog.Warnw("Could not decode the EAP MAC", "error", err)
 		} else {
 			atMACfirstRow = atMACfirstRowTmp
 		}
@@ -407,12 +409,12 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 		}
 		responseBody.SetVar5gAuthData(uEAuthenticationCtx5gAuthData)
 	default:
-		logger.UeAuthPostLog.Warnf("unsupported auth type: %s", authInfoResult.AuthType)
+		logger.UeAuthPostLog.Warnw("Unsupported authentication method", "method", authInfoResult.AuthType)
 		return nil, "", utils.ProblemDetailsWithCause("Upstream server error", http.StatusInternalServerError, fmt.Sprintf("unsupported auth type: %s", authInfoResult.AuthType), UPSTREAM_SERVER_ERROR)
 	}
 
 	ausf_context.AddAusfUeContextToPool(ausfUeContext)
-	logger.UeAuthPostLog.Infof("add SuciSupiPair (%s, %s) to map", supiOrSuci, ueid)
+	logger.UeAuthPostLog.Infow("UE identity pair stored", "ue_id", supiOrSuci, "supi", ueid)
 	ausf_context.AddSuciSupiPairToMap(supiOrSuci, ueid)
 
 	putLinkPtr := models.NewLink()
@@ -437,14 +439,13 @@ func Auth5gAkaComfirmRequestProcedure(updateConfirmationData models.Confirmation
 	responseBody.AuthResult = models.AUTHRESULT_AUTHENTICATION_FAILURE
 
 	if !ausf_context.CheckIfSuciSupiPairExists(ConfirmationDataResponseID) {
-		logger.Auth5gAkaComfirmLog.Infof("supiSuciPair does not exist, confirmation failed (queried by %s)",
-			ConfirmationDataResponseID)
+		logger.Auth5gAkaComfirmLog.Infow("Authentication confirmation failed: unknown UE identity (queried by)", "confirmation_data_response_id", ConfirmationDataResponseID)
 		return nil, utils.ProblemDetailsUserNotFound()
 	}
 
 	currentSupi := ausf_context.GetSupiFromSuciSupiMap(ConfirmationDataResponseID)
 	if !ausf_context.CheckIfAusfUeContextExists(currentSupi) {
-		logger.Auth5gAkaComfirmLog.Infof("SUPI does not exist, confirmation failed (queried by %s)", currentSupi)
+		logger.Auth5gAkaComfirmLog.Infow("Authentication confirmation failed: unknown SUPI", "supi", currentSupi)
 		return nil, utils.ProblemDetailsUserNotFound()
 	}
 
@@ -452,12 +453,13 @@ func Auth5gAkaComfirmRequestProcedure(updateConfirmationData models.Confirmation
 	servingNetworkName := ausfCurrentContext.ServingNetworkName
 
 	// Compare the received RES* with the stored XRES*
-	logger.Auth5gAkaComfirmLog.Infof("res*: %s, Xres*: %s", updateConfirmationData.GetResStar(), ausfCurrentContext.XresStar)
+	logger.Auth5gAkaComfirmLog.Infow("Authentication response compared with the expected one",
+		"match", updateConfirmationData.GetResStar() == ausfCurrentContext.XresStar)
 	if strings.Compare(updateConfirmationData.GetResStar(), ausfCurrentContext.XresStar) == 0 {
 		ausfCurrentContext.AuthStatus = models.AUTHRESULT_AUTHENTICATION_SUCCESS
 		responseBody.AuthResult = models.AUTHRESULT_AUTHENTICATION_SUCCESS
 		success = true
-		logger.Auth5gAkaComfirmLog.Infoln("5G AKA confirmation succeeded")
+		logger.Auth5gAkaComfirmLog.Infow("5G AKA authentication succeeded")
 		responseBody.SetKseaf(ausfCurrentContext.Kseaf)
 	} else {
 		ausfCurrentContext.AuthStatus = models.AUTHRESULT_AUTHENTICATION_FAILURE
@@ -468,7 +470,7 @@ func Auth5gAkaComfirmRequestProcedure(updateConfirmationData models.Confirmation
 
 	if sendErr := sendAuthResultToUDM(currentSupi, models.AUTHTYPE__5_G_AKA, success, servingNetworkName,
 		ausfCurrentContext.UdmUeauUrl); sendErr != nil {
-		logger.Auth5gAkaComfirmLog.Infoln(sendErr.Error())
+		logger.Auth5gAkaComfirmLog.Infow("Auth5g AKA comfirm request procedure", "error", sendErr)
 		return nil, utils.ProblemDetailsWithCause("Upstream server error", http.StatusInternalServerError, "", UPSTREAM_SERVER_ERROR)
 	}
 
@@ -483,13 +485,13 @@ func EapAuthComfirmRequestProcedure(updateEapSession models.EapSession, eapSessi
 	responseBody := models.NewEapSessionWithDefaults()
 
 	if !ausf_context.CheckIfSuciSupiPairExists(eapSessionID) {
-		logger.EapAuthComfirmLog.Infoln("supiSuciPair does not exist, confirmation failed")
+		logger.EapAuthComfirmLog.Infow("Authentication confirmation failed: unknown UE identity")
 		return nil, utils.ProblemDetailsUserNotFound()
 	}
 
 	currentSupi := ausf_context.GetSupiFromSuciSupiMap(eapSessionID)
 	if !ausf_context.CheckIfAusfUeContextExists(currentSupi) {
-		logger.EapAuthComfirmLog.Infoln("SUPI does not exist, confirmation failed")
+		logger.EapAuthComfirmLog.Infow("Authentication confirmation failed: unknown SUPI")
 		return nil, utils.ProblemDetailsUserNotFound()
 	}
 
@@ -497,14 +499,14 @@ func EapAuthComfirmRequestProcedure(updateEapSession models.EapSession, eapSessi
 	servingNetworkName := ausfCurrentContext.ServingNetworkName
 	var eapPayload []byte
 	if eapPayloadTmp, err := base64.StdEncoding.DecodeString(updateEapSession.GetEapPayload()); err != nil {
-		logger.EapAuthComfirmLog.Warnf("EAP payload decode failed: %+v", err)
+		logger.EapAuthComfirmLog.Warnw("Could not decode the EAP payload", "error", err)
 	} else {
 		eapPayload = eapPayloadTmp
 	}
 
 	eapContent, err := parseEAPPacket(eapPayload)
 	if err != nil {
-		logger.EapAuthComfirmLog.Warnf("EAP packet parsing failed: %+v", err)
+		logger.EapAuthComfirmLog.Warnw("Could not parse the EAP packet", "error", err)
 		return nil, utils.ProblemDetailsWithCause("EAP packet parse error", http.StatusBadRequest, "", "EAP_PACKET_PARSE_ERROR")
 	}
 
@@ -532,14 +534,14 @@ func EapAuthComfirmRequestProcedure(updateEapSession models.EapSession, eapSessi
 			failEapAkaNoti := ConstructFailEapAkaNotification(eapContent.Identifier)
 			responseBody.SetEapPayload(failEapAkaNoti)
 		} else if XRES == string(RES) { // decodeOK && XRES == res, auth success
-			logger.EapAuthComfirmLog.Infoln("correct RES value, EAP-AKA' auth succeed")
+			logger.EapAuthComfirmLog.Infow("EAP-AKA' authentication succeeded")
 			responseBody.SetAuthResult(models.AUTHRESULT_AUTHENTICATION_SUCCESS)
 			eapSuccPkt := ConstructEapNoTypePkt(radius.EapCodeSuccess, eapContent.Identifier)
 			responseBody.SetEapPayload(eapSuccPkt)
 			udmUrl := ausfCurrentContext.UdmUeauUrl
 			if sendErr := sendAuthResultToUDM(eapSessionID, models.AUTHTYPE_EAP_AKA_PRIME, true, servingNetworkName,
 				udmUrl); sendErr != nil {
-				logger.EapAuthComfirmLog.Infoln(sendErr.Error())
+				logger.EapAuthComfirmLog.Infow("EAP auth comfirm request procedure", "error", sendErr)
 				return nil, utils.ProblemDetailsWithCause("Upstream server error", http.StatusInternalServerError, "", UPSTREAM_SERVER_ERROR)
 			}
 			ausfCurrentContext.AuthStatus = models.AUTHRESULT_AUTHENTICATION_SUCCESS

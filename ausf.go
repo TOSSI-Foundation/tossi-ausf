@@ -19,6 +19,8 @@ import (
 	"fmt"
 	"os"
 
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
+	ausfContext "github.com/omec-project/ausf/context"
 	"github.com/omec-project/ausf/logger"
 	"github.com/omec-project/ausf/service"
 	"github.com/urfave/cli/v3"
@@ -29,22 +31,23 @@ var AUSF = &service.AUSF{}
 func main() {
 	app := &cli.Command{}
 	app.Name = "ausf"
-	logger.AppLog.Infoln(app.Name)
+	tossilog.LogStart(logger.AppLog, "AUSF")
 	app.Usage = "Authentication Server Function"
 	app.UsageText = "ausf -cfg <ausf_config_file.conf>"
 	app.Action = action
 	app.Flags = AUSF.GetCliCmd()
 	if err := app.Run(context.Background(), os.Args); err != nil {
-		logger.AppLog.Fatalf("AUSF run error: %v", err)
+		logger.AppLog.Fatalw("AUSF run failed", "error", err)
 	}
 }
 
 func action(ctx context.Context, c *cli.Command) error {
 	if err := AUSF.Initialize(c); err != nil {
-		logger.CfgLog.Errorf("%+v", err)
+		logger.CfgLog.Errorw("Action failed", "error", err)
 		return fmt.Errorf("failed to initialize")
 	}
 
+	tossilog.StartStatus(logger.AppLog, "AUSF", ausfContext.GetSelf().StatusNumbers)
 	AUSF.Start()
 
 	return nil
