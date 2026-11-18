@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/google/uuid"
 	"github.com/omec-project/ausf/factory"
 	"github.com/omec-project/ausf/logger"
@@ -19,7 +19,7 @@ import (
 
 func InitAusfContext(context *AUSFContext) {
 	config := factory.AusfConfig
-	logger.InitLog.Infof("ausfconfig Info: Version[%s] Description[%s]", config.Info.Version, config.Info.Description)
+	logger.InitLog.Infow("Configuration loaded", "version", config.Info.Version, "description", config.Info.Description)
 
 	configuration := config.Configuration
 	sbi := configuration.Sbi
@@ -48,7 +48,7 @@ func InitAusfContext(context *AUSFContext) {
 	// context.NfService
 	context.NfService = make(map[models.ServiceName]models.NFService)
 	AddNfServices(&context.NfService, &config, context)
-	logger.ContextLog.Infoln("ausf context:", context)
+	logger.ContextLog.Infow("AUSF context", "context", context)
 }
 
 func configureSbiSettings(context *AUSFContext, sbi *factory.Sbi) {
@@ -65,7 +65,7 @@ func configureSbiSettings(context *AUSFContext, sbi *factory.Sbi) {
 	case "", "http":
 		context.UriScheme = models.URISCHEME_HTTP
 	default:
-		logger.InitLog.Warnf("unsupported SBI scheme %q; defaulting to http", sbi.Scheme)
+		logger.InitLog.Warnw("Unsupported SBI scheme: using http", "scheme", sbi.Scheme)
 		context.UriScheme = models.URISCHEME_HTTP
 	}
 	if tls := sbi.TLS; tls != nil {
@@ -81,11 +81,11 @@ func configureSbiSettings(context *AUSFContext, sbi *factory.Sbi) {
 func configureBindingIPv4(context *AUSFContext, sbi *factory.Sbi) {
 	context.BindingIPv4 = os.Getenv(sbi.BindingIPv4)
 	if context.BindingIPv4 != "" {
-		logger.InitLog.Infoln("parsing ServerIPv4 address from ENV Variable")
+		logger.InitLog.Infow("Reading the server IPv4 address from the environment")
 	} else {
 		context.BindingIPv4 = sbi.BindingIPv4
 		if context.BindingIPv4 == "" {
-			logger.InitLog.Warnln("error parsing ServerIPv4 address as string. Using the 0.0.0.0 address as default")
+			logger.InitLog.Warnw("Server IPv4 address unreadable: using 0.0.0.0")
 			context.BindingIPv4 = "0.0.0.0"
 		}
 	}

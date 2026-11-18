@@ -8,12 +8,13 @@ package consumer
 import (
 	"context"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	nrfCache "github.com/Shiva-Marshall/Tossi-libs/openapi/nrfcache"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFDiscovery"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	nrfCache "github.com/TOSSI-Foundation/Tossi-libs/openapi/nrfcache"
 	ausfContext "github.com/omec-project/ausf/context"
 	"github.com/omec-project/ausf/logger"
 )
@@ -99,13 +100,13 @@ func executeSearchNFInstancesRequest(
 			}
 			nrfSubData, problemDetails, subErr := CreateSubscription(nrfUri, nrfSubscriptionData)
 			if problemDetails != nil {
-				logger.ConsumerLog.Errorf("SendCreateSubscription to NRF, Problem[%+v]", problemDetails)
+				logger.ConsumerLog.Errorw("SendCreateSubscription to NRF", "problem_details", tossilog.Text(problemDetails))
 				ausfSelf.NfStatusSubscriptions.Delete(nfInstanceID)
 				if returnErr == nil && subErr != nil {
 					returnErr = subErr
 				}
 			} else if subErr != nil {
-				logger.ConsumerLog.Errorf("SendCreateSubscription Error[%+v]", subErr)
+				logger.ConsumerLog.Errorw("SendCreateSubscription failed", "error", subErr)
 				ausfSelf.NfStatusSubscriptions.Delete(nfInstanceID)
 				if returnErr == nil {
 					returnErr = subErr

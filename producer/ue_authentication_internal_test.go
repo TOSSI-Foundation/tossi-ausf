@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nudm_UEAU"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nudm_UEAU"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	ausf_context "github.com/omec-project/ausf/context"
 	"github.com/omec-project/ausf/factory"
 )

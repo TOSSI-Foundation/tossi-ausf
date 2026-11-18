@@ -7,12 +7,13 @@ package consumer
 
 import (
 	"context"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 	"strings"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFManagement"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFManagement"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	ausfContext "github.com/omec-project/ausf/context"
 	"github.com/omec-project/ausf/logger"
 )
@@ -24,7 +25,7 @@ func closeNFManagementResponseBody(res *http.Response, operation string) {
 		return
 	}
 	if bodyCloseErr := res.Body.Close(); bodyCloseErr != nil {
-		logger.ConsumerLog.Errorf("%s response body cannot close: %+v", operation, bodyCloseErr)
+		logger.ConsumerLog.Errorw("Response body cannot close", "operation", operation, "error", bodyCloseErr)
 	}
 }
 
@@ -71,7 +72,7 @@ var SendRegisterNFInstance = func(plmnConfig []models.PlmnId) (prof *models.NFPr
 	apiRegisterNFInstanceRequest = apiRegisterNFInstanceRequest.NFProfile(nfProfile)
 	receivedNfProfile, res, err := client.NFInstanceIDDocumentAPI.RegisterNFInstanceExecute(apiRegisterNFInstanceRequest)
 	defer closeNFManagementResponseBody(res, "RegisterNFInstance")
-	logger.ConsumerLog.Debugf("registering NF Instance using profile: %+v", nfProfile)
+	logger.ConsumerLog.Debugw("Registering NF Instance using profile", "nf_profile", tossilog.Lazy(nfProfile))
 
 	if err != nil {
 		return models.NewNFProfileWithDefaults(), "", err
@@ -82,14 +83,14 @@ var SendRegisterNFInstance = func(plmnConfig []models.PlmnId) (prof *models.NFPr
 
 	switch res.StatusCode {
 	case http.StatusOK: // NFUpdate
-		logger.ConsumerLog.Debugln("AUSF NF profile updated with complete replacement")
+		logger.ConsumerLog.Debugw("AUSF NF profile updated with complete replacement")
 		return receivedNfProfile, "", nil
 	case http.StatusCreated: // NFRegister
 		resourceUri := res.Header.Get("Location")
 		resourceNrfUri = resourceUri[:strings.Index(resourceUri, "/nnrf-nfm/")]
 		retrieveNfInstanceId := resourceUri[strings.LastIndex(resourceUri, "/")+1:]
 		self.NfId = retrieveNfInstanceId
-		logger.ConsumerLog.Debugln("AUSF NF profile registered to the NRF")
+		logger.ConsumerLog.Debugw("AUSF NF profile registered to the NRF")
 		return receivedNfProfile, resourceNrfUri, nil
 	default:
 		return receivedNfProfile, "", openapi.ReportError("NRF returned unexpected status code %d", res.StatusCode)
@@ -97,7 +98,7 @@ var SendRegisterNFInstance = func(plmnConfig []models.PlmnId) (prof *models.NFPr
 }
 
 var SendDeregisterNFInstance = func() error {
-	logger.ConsumerLog.Infoln("send Deregister NFInstance")
+	logger.ConsumerLog.Infow("Deregistering from the NRF")
 
 	ausfSelf := ausfContext.GetSelf()
 	// Set client and set url
@@ -124,7 +125,7 @@ var SendDeregisterNFInstance = func() error {
 }
 
 var SendUpdateNFInstance = func(patchItem []models.PatchItem) (receivedNfProfile *models.NFProfile, problemDetails *models.ProblemDetails, err error) {
-	logger.ConsumerLog.Debugln("send Update NFInstance")
+	logger.ConsumerLog.Debugw("Send Update NFInstance")
 
 	ausfSelf := ausfContext.GetSelf()
 	configuration := Nnrf_NFManagement.NewConfiguration()
@@ -161,7 +162,7 @@ var SendUpdateNFInstance = func(patchItem []models.PatchItem) (receivedNfProfile
 }
 
 var SendCreateSubscription = func(nrfUri string, nrfSubscriptionData models.SubscriptionData) (nrfSubData *models.SubscriptionData, problemDetails *models.ProblemDetails, err error) {
-	logger.ConsumerLog.Debugln("send Create Subscription")
+	logger.ConsumerLog.Debugw("Send Create Subscription")
 
 	// Set client and set url
 	configuration := Nnrf_NFManagement.NewConfiguration()
@@ -184,7 +185,7 @@ var SendCreateSubscription = func(nrfUri string, nrfSubscriptionData models.Subs
 
 	if res != nil {
 		if res.Status != err.Error() {
-			logger.ConsumerLog.Errorf("SendCreateSubscription received error response: %v", res.Status)
+			logger.ConsumerLog.Errorw("SendCreateSubscription received error response", "status", tossilog.Text(res.Status))
 			return nil, nil, err
 		}
 
@@ -204,7 +205,7 @@ var SendCreateSubscription = func(nrfUri string, nrfSubscriptionData models.Subs
 }
 
 var SendRemoveSubscription = func(subscriptionId string) (problemDetails *models.ProblemDetails, err error) {
-	logger.ConsumerLog.Infoln("send Remove Subscription")
+	logger.ConsumerLog.Infow("Removing the NRF subscription")
 
 	ausfSelf := ausfContext.GetSelf()
 	// Set client and set url

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/omec-project/ausf/logger"
 )
 
@@ -79,7 +79,7 @@ var ausfContext AUSFContext
 
 func Init() {
 	if snRegex, err := regexp.Compile("5G:mnc[0-9]{3}[.]mcc[0-9]{3}[.]3gppnetwork[.]org"); err != nil {
-		logger.ContextLog.Warnf("SN compile error: %+v", err)
+		logger.ContextLog.Warnw("The serving network pattern could not be compiled", "error", err)
 	} else {
 		ausfContext.snRegex = snRegex
 	}
