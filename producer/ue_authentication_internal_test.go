@@ -11,8 +11,8 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nudm_UEAU"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	ausf_context "github.com/omec-project/ausf/context"
-	"github.com/omec-project/ausf/factory"
+	ausf_context "github.com/TOSSI-Foundation/tossi-ausf/context"
+	"github.com/TOSSI-Foundation/tossi-ausf/factory"
 )
 
 const (

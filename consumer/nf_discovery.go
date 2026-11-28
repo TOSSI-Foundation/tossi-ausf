@@ -15,8 +15,8 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFDiscovery"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	nrfCache "github.com/TOSSI-Foundation/Tossi-libs/openapi/nrfcache"
-	ausfContext "github.com/omec-project/ausf/context"
-	"github.com/omec-project/ausf/logger"
+	ausfContext "github.com/TOSSI-Foundation/tossi-ausf/context"
+	"github.com/TOSSI-Foundation/tossi-ausf/logger"
 )
 
 var (

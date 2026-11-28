@@ -23,11 +23,11 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFDiscovery"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
-	"github.com/omec-project/ausf/consumer"
-	ausfContext "github.com/omec-project/ausf/context"
-	"github.com/omec-project/ausf/factory"
-	"github.com/omec-project/ausf/producer"
-	"github.com/omec-project/ausf/service"
+	"github.com/TOSSI-Foundation/tossi-ausf/consumer"
+	ausfContext "github.com/TOSSI-Foundation/tossi-ausf/context"
+	"github.com/TOSSI-Foundation/tossi-ausf/factory"
+	"github.com/TOSSI-Foundation/tossi-ausf/producer"
+	"github.com/TOSSI-Foundation/tossi-ausf/service"
 )
 
 const (
