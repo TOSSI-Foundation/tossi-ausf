@@ -1,4 +1,4 @@
-module github.com/omec-project/ausf
+module github.com/TOSSI-Foundation/tossi-ausf
 
 go 1.26.0
 

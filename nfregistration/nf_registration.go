@@ -16,8 +16,8 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
-	"github.com/omec-project/ausf/consumer"
-	"github.com/omec-project/ausf/logger"
+	"github.com/TOSSI-Foundation/tossi-ausf/consumer"
+	"github.com/TOSSI-Foundation/tossi-ausf/logger"
 )
 
 var (

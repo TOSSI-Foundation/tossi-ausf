@@ -14,8 +14,8 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFManagement"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	ausfContext "github.com/omec-project/ausf/context"
-	"github.com/omec-project/ausf/logger"
+	ausfContext "github.com/TOSSI-Foundation/tossi-ausf/context"
+	"github.com/TOSSI-Foundation/tossi-ausf/logger"
 )
 
 const errServerNoResponse = "server no response"

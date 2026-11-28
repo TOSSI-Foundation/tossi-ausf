@@ -23,9 +23,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nudm_UEAU"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/bronze1man/radius"
-	"github.com/omec-project/ausf/consumer"
-	ausf_context "github.com/omec-project/ausf/context"
-	"github.com/omec-project/ausf/logger"
+	"github.com/TOSSI-Foundation/tossi-ausf/consumer"
+	ausf_context "github.com/TOSSI-Foundation/tossi-ausf/context"
+	"github.com/TOSSI-Foundation/tossi-ausf/logger"
 )
 
 var (
