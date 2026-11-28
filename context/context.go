@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/omec-project/ausf/logger"
+	"github.com/TOSSI-Foundation/tossi-ausf/logger"
 )
 
 type AUSFContext struct {

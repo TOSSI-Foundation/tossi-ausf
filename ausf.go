@@ -20,9 +20,9 @@ import (
 	"os"
 
 	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
-	ausfContext "github.com/omec-project/ausf/context"
-	"github.com/omec-project/ausf/logger"
-	"github.com/omec-project/ausf/service"
+	ausfContext "github.com/TOSSI-Foundation/tossi-ausf/context"
+	"github.com/TOSSI-Foundation/tossi-ausf/logger"
+	"github.com/TOSSI-Foundation/tossi-ausf/service"
 	"github.com/urfave/cli/v3"
 )
 

@@ -21,9 +21,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/ueauth"
 	"github.com/bronze1man/radius"
-	ausf_context "github.com/omec-project/ausf/context"
-	"github.com/omec-project/ausf/logger"
-	stats "github.com/omec-project/ausf/metrics"
+	ausf_context "github.com/TOSSI-Foundation/tossi-ausf/context"
+	"github.com/TOSSI-Foundation/tossi-ausf/logger"
+	stats "github.com/TOSSI-Foundation/tossi-ausf/metrics"
 )
 
 const (

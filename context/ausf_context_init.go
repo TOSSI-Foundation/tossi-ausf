@@ -13,8 +13,8 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/google/uuid"
-	"github.com/omec-project/ausf/factory"
-	"github.com/omec-project/ausf/logger"
+	"github.com/TOSSI-Foundation/tossi-ausf/factory"
+	"github.com/TOSSI-Foundation/tossi-ausf/logger"
 )
 
 func InitAusfContext(context *AUSFContext) {

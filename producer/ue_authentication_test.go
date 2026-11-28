@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	ausf_context "github.com/omec-project/ausf/context"
-	"github.com/omec-project/ausf/producer"
+	ausf_context "github.com/TOSSI-Foundation/tossi-ausf/context"
+	"github.com/TOSSI-Foundation/tossi-ausf/producer"
 )
 
 func TestGenerateRandomNumber(t *testing.T) {
