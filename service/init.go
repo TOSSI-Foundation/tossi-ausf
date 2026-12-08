@@ -98,7 +98,7 @@ func (ausf *AUSF) setLogLevel() {
 func (ausf *AUSF) Start() {
 	logger.InitLog.Infow("Starting the NF services")
 
-	router := utilLogger.NewGinWithZap(logger.GinLog)
+	router := logger.NewGinWithZap(logger.GinLog)
 	ueauthentication.AddService(router)
 	callback.AddService(router)
 

@@ -22,9 +22,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
-	"github.com/gin-gonic/gin"
 	"github.com/TOSSI-Foundation/tossi-ausf/logger"
 	"github.com/TOSSI-Foundation/tossi-ausf/producer"
+	"github.com/gin-gonic/gin"
 )
 
 // Delete /ue-authentications/:authCtxId/5g-aka-confirmation
@@ -40,7 +40,7 @@ func HTTPDelete5gAkaAuthenticationResult(c *gin.Context) {
 	}
 	responseBody, err := openapi.SetBody(rsp.Body, applicationJSON)
 	if err != nil {
-		logger.Auth5gAkaComfirmLog.Errorw("Delete5g AKA authentication result failed", "error", err)
+		logger.Auth5gAkaComfirmLog.Errorw("Delete5g AKA authentication result failed", "error", logger.SafeErr(err))
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {
@@ -61,7 +61,7 @@ func HTTPDeleteEapAuthenticationResult(c *gin.Context) {
 	}
 	responseBody, err := openapi.SetBody(rsp.Body, applicationJSON)
 	if err != nil {
-		logger.EapAuthComfirmLog.Errorw("Delete EAP authentication result failed", "error", err)
+		logger.EapAuthComfirmLog.Errorw("Delete EAP authentication result failed", "error", logger.SafeErr(err))
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {
