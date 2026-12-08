@@ -7,23 +7,22 @@ package producer
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"math/big"
 	"net/http"
-	"strings"
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/ueauth"
-	"github.com/bronze1man/radius"
 	ausf_context "github.com/TOSSI-Foundation/tossi-ausf/context"
 	"github.com/TOSSI-Foundation/tossi-ausf/logger"
 	stats "github.com/TOSSI-Foundation/tossi-ausf/metrics"
+	"github.com/bronze1man/radius"
 )
 
 const (
@@ -94,8 +93,7 @@ func HandleAuth5gAkaComfirmRequest(request *httpwrapper.Request) *httpwrapper.Re
 
 func HandleUeAuthPostRequest(request *httpwrapper.Request) *httpwrapper.Response {
 	updateAuthenticationInfo := request.Body.(models.AuthenticationInfo)
-	logger.UeAuthPostLog.Infow("UE authentication requested", "ue_id", updateAuthenticationInfo.SupiOrSuci,
-		"serving_network", updateAuthenticationInfo.ServingNetworkName)
+	logger.UeAuthPostLog.Infow("UE authentication requested")
 
 	response, locationURI, problemDetails := UeAuthPostRequestProcedure(updateAuthenticationInfo)
 	respHeader := make(http.Header)
@@ -237,11 +235,17 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 	authInfoReq.AusfInstanceId = self.GetSelfID()
 
 	if updateAuthenticationInfo.ResynchronizationInfo != nil {
+		stats.IncrementAuthResync()
+		// A resynchronisation answers a challenge: without one for this UE there is no stored
+		// RAND (GetSupiFromSuciSupiMap would panic on the missing entry).
+		if !ausf_context.CheckIfSuciSupiPairExists(supiOrSuci) {
+			logger.UeAuthPostLog.Infow("Resynchronisation refused: no earlier challenge for this UE")
+			return nil, "", utils.ProblemDetailsUserNotFound()
+		}
+		// Never log AUTS, RAND or the subscriber: authentication material and identifiers.
 		logger.UeAuthPostLog.Warnw("Resynchronisation asked by the UE (AUTS received)")
 		ausfCurrentSupi := ausf_context.GetSupiFromSuciSupiMap(supiOrSuci)
-		logger.UeAuthPostLog.Warnw("UE auth post request procedure failed", "ausf_current_supi", tossilog.Text(ausfCurrentSupi))
 		ausfCurrentContext := ausf_context.GetAusfUeContext(ausfCurrentSupi)
-		logger.UeAuthPostLog.Warnw("UE auth post request procedure failed")
 		updateAuthenticationInfo.ResynchronizationInfo.Rand = ausfCurrentContext.Rand
 		logger.UeAuthPostLog.Warnw("Resynchronisation: the RAND of the failed vector goes back to the UDM")
 		authInfoReq.ResynchronizationInfo = updateAuthenticationInfo.ResynchronizationInfo
@@ -259,7 +263,7 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 		}
 	}()
 	if err != nil {
-		logger.UeAuthPostLog.Infow("UE auth post request procedure", "error", err)
+		logger.UeAuthPostLog.Infow("UE auth post request procedure", "error", logger.SafeErr(err))
 		if authInfoResult == nil || authInfoResult.AuthenticationVector == nil {
 			return nil, "", utils.ProblemDetailsWithCause("AV generation problem", http.StatusInternalServerError, "", AV_GENERATION_PROBLEM_ERROR)
 		} else {
@@ -272,6 +276,7 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 	ausfUeContext.ServingNetworkName = snName
 	ausfUeContext.AuthStatus = models.AUTHRESULT_AUTHENTICATION_ONGOING
 	ausfUeContext.UdmUeauUrl = udmUrl
+	ausfUeContext.AuthType = authInfoResult.AuthType
 
 	locationURI := self.Url + "/nausf-auth/v1/ue-authentications/" + supiOrSuci
 	putLink := locationURI
@@ -301,7 +306,7 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 		P0 := []byte(snName)
 		Kseaf, err := ueauth.GetKDFValue(ausfDecode, ueauth.FC_FOR_KSEAF_DERIVATION, P0, ueauth.KDFLen(P0))
 		if err != nil {
-			logger.Auth5gAkaComfirmLog.Errorw("UE auth post request procedure failed", "error", err)
+			logger.Auth5gAkaComfirmLog.Errorw("UE auth post request procedure failed", "error", logger.SafeErr(err))
 			return nil, "", utils.ProblemDetailsWithCause("AV generation problem", http.StatusInternalServerError, "Failed to derive Kseaf", AV_GENERATION_PROBLEM_ERROR)
 		}
 		ausfUeContext.XresStar = authInfoResult.AuthenticationVector.Av5GHeAka.GetXresStar()
@@ -344,7 +349,7 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 			P0 := []byte(snName)
 			Kseaf, err := ueauth.GetKDFValue(ausfDecode, ueauth.FC_FOR_KSEAF_DERIVATION, P0, ueauth.KDFLen(P0))
 			if err != nil {
-				logger.Auth5gAkaComfirmLog.Errorw("UE auth post request procedure failed", "error", err)
+				logger.Auth5gAkaComfirmLog.Errorw("UE auth post request procedure failed", "error", logger.SafeErr(err))
 				return nil, "", utils.ProblemDetailsWithCause("AV generation problem", http.StatusInternalServerError, "Failed to derive Kseaf", AV_GENERATION_PROBLEM_ERROR)
 			}
 			ausfUeContext.Kseaf = hex.EncodeToString(Kseaf)
@@ -414,7 +419,7 @@ func UeAuthPostRequestProcedure(updateAuthenticationInfo models.AuthenticationIn
 	}
 
 	ausf_context.AddAusfUeContextToPool(ausfUeContext)
-	logger.UeAuthPostLog.Infow("UE identity pair stored", "ue_id", supiOrSuci, "supi", ueid)
+	logger.UeAuthPostLog.Infow("Authentication context stored", "auth_type", authInfoResult.AuthType)
 	ausf_context.AddSuciSupiPairToMap(supiOrSuci, ueid)
 
 	putLinkPtr := models.NewLink()
@@ -439,28 +444,47 @@ func Auth5gAkaComfirmRequestProcedure(updateConfirmationData models.Confirmation
 	responseBody.AuthResult = models.AUTHRESULT_AUTHENTICATION_FAILURE
 
 	if !ausf_context.CheckIfSuciSupiPairExists(ConfirmationDataResponseID) {
-		logger.Auth5gAkaComfirmLog.Infow("Authentication confirmation failed: unknown UE identity (queried by)", "confirmation_data_response_id", ConfirmationDataResponseID)
+		logger.Auth5gAkaComfirmLog.Infow("5G AKA confirmation failed: unknown authentication context")
+		stats.IncrementAuthConfirmation(string(models.AUTHTYPE__5_G_AKA), stats.ConfirmUnknownContext)
 		return nil, utils.ProblemDetailsUserNotFound()
 	}
 
 	currentSupi := ausf_context.GetSupiFromSuciSupiMap(ConfirmationDataResponseID)
 	if !ausf_context.CheckIfAusfUeContextExists(currentSupi) {
-		logger.Auth5gAkaComfirmLog.Infow("Authentication confirmation failed: unknown SUPI", "supi", currentSupi)
+		logger.Auth5gAkaComfirmLog.Infow("5G AKA confirmation failed: no UE authentication context")
+		stats.IncrementAuthConfirmation(string(models.AUTHTYPE__5_G_AKA), stats.ConfirmUnknownContext)
 		return nil, utils.ProblemDetailsUserNotFound()
 	}
 
 	ausfCurrentContext := ausf_context.GetAusfUeContext(currentSupi)
+	if ausfCurrentContext.AuthType != models.AUTHTYPE__5_G_AKA {
+		// An EAP-AKA' context has no XRES*: comparing with it would accept an empty RES*.
+		logger.Auth5gAkaComfirmLog.Infow("5G AKA confirmation failed: not a 5G AKA authentication context")
+		stats.IncrementAuthConfirmation(string(models.AUTHTYPE__5_G_AKA), stats.ConfirmUnknownContext)
+		return nil, utils.ProblemDetailsUserNotFound()
+	}
 	servingNetworkName := ausfCurrentContext.ServingNetworkName
+	// Only the first confirmation of an authentication counts as its outcome; a repeated one
+	// (the AMF retrying) is counted apart.
+	firstConfirmation := ausfCurrentContext.AuthStatus == models.AUTHRESULT_AUTHENTICATION_ONGOING
+	outcome := stats.ConfirmFailure
 
 	// Compare the received RES* with the stored XRES*
-	logger.Auth5gAkaComfirmLog.Infow("Authentication response compared with the expected one",
-		"match", updateConfirmationData.GetResStar() == ausfCurrentContext.XresStar)
-	if strings.Compare(updateConfirmationData.GetResStar(), ausfCurrentContext.XresStar) == 0 {
+	// RES* and XRES* are compared, never logged.
+	resStar := updateConfirmationData.GetResStar()
+	resMatch := resStar != "" && ausfCurrentContext.XresStar != "" &&
+		subtle.ConstantTimeCompare([]byte(resStar), []byte(ausfCurrentContext.XresStar)) == 1
+	logger.Auth5gAkaComfirmLog.Infow("Authentication response compared with the expected one", "match", resMatch)
+	if resMatch {
 		ausfCurrentContext.AuthStatus = models.AUTHRESULT_AUTHENTICATION_SUCCESS
 		responseBody.AuthResult = models.AUTHRESULT_AUTHENTICATION_SUCCESS
 		success = true
+		outcome = stats.ConfirmSuccess
 		logger.Auth5gAkaComfirmLog.Infow("5G AKA authentication succeeded")
 		responseBody.SetKseaf(ausfCurrentContext.Kseaf)
+		// The SUPI only with a successful result (TS 33.501 6.1.3.2): returning it on a failure
+		// would de-conceal a SUCI for anyone who sends a wrong RES*.
+		responseBody.SetSupi(currentSupi)
 	} else {
 		ausfCurrentContext.AuthStatus = models.AUTHRESULT_AUTHENTICATION_FAILURE
 		responseBody.AuthResult = models.AUTHRESULT_AUTHENTICATION_FAILURE
@@ -470,11 +494,15 @@ func Auth5gAkaComfirmRequestProcedure(updateConfirmationData models.Confirmation
 
 	if sendErr := sendAuthResultToUDM(currentSupi, models.AUTHTYPE__5_G_AKA, success, servingNetworkName,
 		ausfCurrentContext.UdmUeauUrl); sendErr != nil {
-		logger.Auth5gAkaComfirmLog.Infow("Auth5g AKA comfirm request procedure", "error", sendErr)
+		logger.Auth5gAkaComfirmLog.Infow("Auth5g AKA comfirm request procedure", "error", logger.SafeErr(sendErr))
+		if success {
+			outcome = stats.ConfirmUdmError
+		}
+		countConfirmation(string(models.AUTHTYPE__5_G_AKA), firstConfirmation, outcome)
 		return nil, utils.ProblemDetailsWithCause("Upstream server error", http.StatusInternalServerError, "", UPSTREAM_SERVER_ERROR)
 	}
+	countConfirmation(string(models.AUTHTYPE__5_G_AKA), firstConfirmation, outcome)
 
-	responseBody.SetSupi(currentSupi)
 	return responseBody, nil
 }
 
@@ -486,16 +514,24 @@ func EapAuthComfirmRequestProcedure(updateEapSession models.EapSession, eapSessi
 
 	if !ausf_context.CheckIfSuciSupiPairExists(eapSessionID) {
 		logger.EapAuthComfirmLog.Infow("Authentication confirmation failed: unknown UE identity")
+		stats.IncrementAuthConfirmation(string(models.AUTHTYPE_EAP_AKA_PRIME), stats.ConfirmUnknownContext)
 		return nil, utils.ProblemDetailsUserNotFound()
 	}
 
 	currentSupi := ausf_context.GetSupiFromSuciSupiMap(eapSessionID)
 	if !ausf_context.CheckIfAusfUeContextExists(currentSupi) {
 		logger.EapAuthComfirmLog.Infow("Authentication confirmation failed: unknown SUPI")
+		stats.IncrementAuthConfirmation(string(models.AUTHTYPE_EAP_AKA_PRIME), stats.ConfirmUnknownContext)
 		return nil, utils.ProblemDetailsUserNotFound()
 	}
 
 	ausfCurrentContext := ausf_context.GetAusfUeContext(currentSupi)
+	if ausfCurrentContext.AuthType != models.AUTHTYPE_EAP_AKA_PRIME {
+		// A 5G AKA context has no K_aut (an empty MAC key) and no XRES.
+		logger.EapAuthComfirmLog.Infow("Authentication confirmation failed: not an EAP-AKA' authentication context")
+		stats.IncrementAuthConfirmation(string(models.AUTHTYPE_EAP_AKA_PRIME), stats.ConfirmUnknownContext)
+		return nil, utils.ProblemDetailsUserNotFound()
+	}
 	servingNetworkName := ausfCurrentContext.ServingNetworkName
 	var eapPayload []byte
 	if eapPayloadTmp, err := base64.StdEncoding.DecodeString(updateEapSession.GetEapPayload()); err != nil {
@@ -507,26 +543,34 @@ func EapAuthComfirmRequestProcedure(updateEapSession models.EapSession, eapSessi
 	eapContent, err := parseEAPPacket(eapPayload)
 	if err != nil {
 		logger.EapAuthComfirmLog.Warnw("Could not parse the EAP packet", "error", err)
+		stats.IncrementAuthConfirmation(string(models.AUTHTYPE_EAP_AKA_PRIME), stats.ConfirmMalformed)
 		return nil, utils.ProblemDetailsWithCause("EAP packet parse error", http.StatusBadRequest, "", "EAP_PACKET_PARSE_ERROR")
 	}
 
+	// One terminal outcome per authentication: the first one counts, every later confirmation
+	// of the same authentication (a retry after a UDM error, a repeat after success or failure,
+	// the closing exchange) is counted as repeated.
+	count := func(outcome string) {
+		countConfirmation(string(models.AUTHTYPE_EAP_AKA_PRIME), !ausfCurrentContext.OutcomeCounted, outcome)
+		ausfCurrentContext.OutcomeCounted = true
+	}
 	if eapContent.Code != EAPCodeResponse {
-		logConfirmFailureAndInformUDM(eapSessionID, models.AUTHTYPE_EAP_AKA_PRIME, servingNetworkName,
-			"eap packet code error", ausfCurrentContext.UdmUeauUrl)
-		ausfCurrentContext.AuthStatus = models.AUTHRESULT_AUTHENTICATION_FAILURE
-		responseBody.SetAuthResult(models.AUTHRESULT_AUTHENTICATION_ONGOING)
-		failEapAkaNoti := ConstructFailEapAkaNotification(eapContent.Identifier)
-		responseBody.SetEapPayload(failEapAkaNoti)
-		return responseBody, nil
+		// RFC 3748 4.1: a packet that is not a Response is silently discarded: no state change,
+		// no UDM report, no outcome. Failing the authentication instead would let anyone who
+		// knows the SUCI end it (or turn a success into a failure).
+		logger.EapAuthComfirmLog.Infow("EAP packet discarded: not a response to the outstanding request")
+		stats.IncrementAuthConfirmation(string(models.AUTHTYPE_EAP_AKA_PRIME), stats.ConfirmMalformed)
+		return nil, utils.ProblemDetailsWithCause("EAP packet discarded", http.StatusBadRequest, "", "EAP_PACKET_DISCARDED")
 	}
 	switch ausfCurrentContext.AuthStatus {
 	case models.AUTHRESULT_AUTHENTICATION_ONGOING:
-		responseBody.SetKSeaf(ausfCurrentContext.Kseaf)
-		responseBody.SetSupi(currentSupi)
+		// K_SEAF and the SUPI go to the AMF only with a successful result (TS 33.501 6.1.3.1);
+		// they used to be set before the response was verified, i.e. also on failures.
 		Kautn := ausfCurrentContext.K_aut
 		XRES := ausfCurrentContext.XRES
 		RES, decodeOK := decodeResMac(eapContent.TypeData, eapContent.Contents, Kautn)
 		if !decodeOK {
+			count(stats.ConfirmFailure)
 			ausfCurrentContext.AuthStatus = models.AUTHRESULT_AUTHENTICATION_FAILURE
 			responseBody.SetAuthResult(models.AUTHRESULT_AUTHENTICATION_ONGOING)
 			logConfirmFailureAndInformUDM(eapSessionID, models.AUTHTYPE_EAP_AKA_PRIME, servingNetworkName,
@@ -535,17 +579,24 @@ func EapAuthComfirmRequestProcedure(updateEapSession models.EapSession, eapSessi
 			responseBody.SetEapPayload(failEapAkaNoti)
 		} else if XRES == string(RES) { // decodeOK && XRES == res, auth success
 			logger.EapAuthComfirmLog.Infow("EAP-AKA' authentication succeeded")
+			responseBody.SetKSeaf(ausfCurrentContext.Kseaf)
+			responseBody.SetSupi(currentSupi)
 			responseBody.SetAuthResult(models.AUTHRESULT_AUTHENTICATION_SUCCESS)
 			eapSuccPkt := ConstructEapNoTypePkt(radius.EapCodeSuccess, eapContent.Identifier)
 			responseBody.SetEapPayload(eapSuccPkt)
 			udmUrl := ausfCurrentContext.UdmUeauUrl
 			if sendErr := sendAuthResultToUDM(eapSessionID, models.AUTHTYPE_EAP_AKA_PRIME, true, servingNetworkName,
 				udmUrl); sendErr != nil {
-				logger.EapAuthComfirmLog.Infow("EAP auth comfirm request procedure", "error", sendErr)
+				// The authentication does not complete; the context stays ONGOING so that a
+				// retry can complete it, but the outcome is not counted twice.
+				logger.EapAuthComfirmLog.Infow("EAP auth comfirm request procedure", "error", logger.SafeErr(sendErr))
+				count(stats.ConfirmUdmError)
 				return nil, utils.ProblemDetailsWithCause("Upstream server error", http.StatusInternalServerError, "", UPSTREAM_SERVER_ERROR)
 			}
+			count(stats.ConfirmSuccess)
 			ausfCurrentContext.AuthStatus = models.AUTHRESULT_AUTHENTICATION_SUCCESS
 		} else {
+			count(stats.ConfirmFailure)
 			ausfCurrentContext.AuthStatus = models.AUTHRESULT_AUTHENTICATION_FAILURE
 			responseBody.SetAuthResult(models.AUTHRESULT_AUTHENTICATION_ONGOING)
 			logConfirmFailureAndInformUDM(eapSessionID, models.AUTHTYPE_EAP_AKA_PRIME, servingNetworkName,
@@ -555,6 +606,8 @@ func EapAuthComfirmRequestProcedure(updateEapSession models.EapSession, eapSessi
 		}
 
 	case models.AUTHRESULT_AUTHENTICATION_FAILURE:
+		// The EAP exchange closing an authentication that already failed: not a new outcome.
+		count(stats.ConfirmRepeated)
 		eapFailPkt := ConstructEapNoTypePkt(radius.EapCodeFailure, eapPayload[1])
 		responseBody.SetEapPayload(eapFailPkt)
 		responseBody.SetAuthResult(models.AUTHRESULT_AUTHENTICATION_FAILURE)
@@ -597,4 +650,13 @@ func parseEAPPacket(payload []byte) (*EAPPacket, error) {
 	}
 
 	return packet, nil
+}
+
+// countConfirmation counts the outcome of the first confirmation of an authentication, and a
+// repeated confirmation apart, so that each authentication has exactly one outcome.
+func countConfirmation(authType string, first bool, outcome string) {
+	if !first {
+		outcome = stats.ConfirmRepeated
+	}
+	stats.IncrementAuthConfirmation(authType, outcome)
 }

@@ -24,9 +24,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
-	"github.com/gin-gonic/gin"
 	"github.com/TOSSI-Foundation/tossi-ausf/logger"
 	"github.com/TOSSI-Foundation/tossi-ausf/producer"
+	"github.com/gin-gonic/gin"
 )
 
 // Post /ue-authentications/:authCtxId/eap-session
@@ -58,7 +58,7 @@ func HTTPEapAuthMethod(c *gin.Context) {
 
 	responseBody, err := openapi.SetBody(rsp.Body, applicationJSON)
 	if err != nil {
-		logger.EapAuthComfirmLog.Errorw("EAP auth method failed", "error", err)
+		logger.EapAuthComfirmLog.Errorw("EAP auth method failed", "error", logger.SafeErr(err))
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {
@@ -116,7 +116,7 @@ func HTTPUeAuthenticationsAuthCtxId5gAkaConfirmationPut(c *gin.Context) {
 
 	responseBody, err := openapi.SetBody(rsp.Body, applicationJSON)
 	if err != nil {
-		logger.Auth5gAkaComfirmLog.Errorw("UE authentications auth ctx id5g AKA confirmation put failed", "error", err)
+		logger.Auth5gAkaComfirmLog.Errorw("UE authentications auth ctx id5g AKA confirmation put failed", "error", logger.SafeErr(err))
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {
@@ -155,7 +155,7 @@ func HTTPUeAuthenticationsDeregisterPost(c *gin.Context) {
 
 	responseBody, err := openapi.SetBody(rsp.Body, applicationJSON)
 	if err != nil {
-		logger.UeAuthPostLog.Errorw("UE authentications deregister post failed", "error", err)
+		logger.UeAuthPostLog.Errorw("UE authentications deregister post failed", "error", logger.SafeErr(err))
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {
@@ -194,7 +194,7 @@ func HTTPUeAuthenticationsPost(c *gin.Context) {
 	}
 	responseBody, err := openapi.SetBody(rsp.Body, applicationJSON)
 	if err != nil {
-		logger.UeAuthPostLog.Errorw("UE authentications post failed", "error", err)
+		logger.UeAuthPostLog.Errorw("UE authentications post failed", "error", logger.SafeErr(err))
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {

@@ -44,6 +44,12 @@ type AusfUeContext struct {
 	ServingNetworkName string
 	AuthStatus         models.AuthResult
 	UdmUeauUrl         string
+	// AuthType is the method of this authentication (set with the challenge): a confirmation
+	// of the other method is refused.
+	AuthType models.AuthType
+	// OutcomeCounted: the authentication's one terminal outcome has been counted (retries
+	// after it, e.g. after a UDM error, are counted as repeated).
+	OutcomeCounted bool
 
 	// for 5G AKA
 	XresStar string

@@ -22,10 +22,10 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFDiscovery"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nudm_UEAU"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/bronze1man/radius"
 	"github.com/TOSSI-Foundation/tossi-ausf/consumer"
 	ausf_context "github.com/TOSSI-Foundation/tossi-ausf/context"
 	"github.com/TOSSI-Foundation/tossi-ausf/logger"
+	"github.com/bronze1man/radius"
 )
 
 var (
@@ -74,7 +74,7 @@ func CalculateAtMAC(key []byte, input []byte) []byte {
 	// keyed with K_aut
 	h := hmac.New(sha256.New, key)
 	if _, err := h.Write(input); err != nil {
-		logger.EapAuthComfirmLog.Errorw("Calculate at MAC failed", "error", err)
+		logger.EapAuthComfirmLog.Errorw("Calculate at MAC failed", "error", logger.SafeErr(err))
 	}
 	sha := string(h.Sum(nil))
 	return []byte(sha[:16])
@@ -180,7 +180,7 @@ func eapAkaPrimePrf(ikPrime string, ckPrime string, identity string) (string, st
 
 		// Write Data to it
 		if _, err := h.Write(s); err != nil {
-			logger.EapAuthComfirmLog.Errorw("EAP AKA prime prf failed", "error", err)
+			logger.EapAuthComfirmLog.Errorw("EAP AKA prime prf failed", "error", logger.SafeErr(err))
 		}
 
 		// Get result and encode as hexadecimal string
@@ -200,7 +200,7 @@ func eapAkaPrimePrf(ikPrime string, ckPrime string, identity string) (string, st
 func checkMACintegrity(offset int, expectedMacValue []byte, packet []byte, Kautn string) bool {
 	eapDecode, decodeErr := radius.EapDecode(packet)
 	if decodeErr != nil {
-		logger.EapAuthComfirmLog.Infow("Check MA cintegrity", "error", decodeErr)
+		logger.EapAuthComfirmLog.Infow("Check MA cintegrity", "error", logger.SafeErr(decodeErr))
 	}
 	if zeroBytes, err := hex.DecodeString("00000000000000000000000000000000"); err != nil {
 		logger.EapAuthComfirmLog.Warnw("Could not decode the EAP message", "error", err)
@@ -227,19 +227,40 @@ func decodeResMac(packetData []byte, wholePacket []byte, Kautn string) ([]byte, 
 	var attributeType int
 	var RES []byte
 
-	for i := 0; i < len(dataArray); i += attributeLength {
+	// The type data starts with the AKA subtype and two reserved bytes (RFC 4187 8.1); the
+	// attributes follow. An attribute length of 0 or one past the end is a malformed packet:
+	// without these checks the loop never ends (a zero length never advances it).
+	const akaHeaderLen = 3
+	for i := akaHeaderLen; i < len(dataArray); i += attributeLength {
+		if i+2 > len(dataArray) {
+			return nil, false
+		}
 		attributeLength = int(uint(dataArray[1+i])) * 4
 		attributeType = int(uint(dataArray[0+i]))
+		if attributeLength == 0 || i+attributeLength > len(dataArray) {
+			logger.EapAuthComfirmLog.Infow("Malformed EAP-AKA' attribute length")
+			return nil, false
+		}
 
 		switch attributeType {
 		case ausf_context.AT_RES_ATTRIBUTE:
+			if attributeLength < 4 {
+				return nil, false
+			}
 			logger.EapAuthComfirmLog.Infow("EAP attribute received: AT_RES")
 			detectRes = true
 			resLength := int(uint(dataArray[3+i]) | uint(dataArray[2+i])<<8)
 			RES = dataArray[4+i : 4+i+attributeLength-4]
+			if resLength < len(RES) {
+				// padZeros would slice out of range (a panic): a malformed AT_RES.
+				return nil, false
+			}
 			byteRes := padZeros(RES, resLength)
 			RES = byteRes
 		case ausf_context.AT_MAC_ATTRIBUTE:
+			if attributeLength < 20 {
+				return nil, false
+			}
 			logger.EapAuthComfirmLog.Infow("EAP attribute received: AT_MAC")
 			detectMac = true
 			macStr := string(dataArray[4+i : 20+i])
@@ -300,12 +321,12 @@ func GetUdmUrl(nrfUri string) string {
 	}
 	res, err := consumer.SendSearchNFInstances(nrfUri, models.NFTYPE_UDM, models.NFTYPE_AUSF, configureSearchUDMRequest)
 	if err != nil {
-		logger.UeAuthPostLog.Errorw("[Search UDM UEAU]", "error", err)
+		logger.UeAuthPostLog.Errorw("[Search UDM UEAU]", "error", logger.SafeErr(err))
 	}
 	if res == nil || len(res.NfInstances) == 0 {
 		directRes, directErr := consumer.SendNfDiscoveryToNrf(context.Background(), nrfUri, models.NFTYPE_UDM, models.NFTYPE_AUSF, configureSearchUDMRequest)
 		if directErr != nil {
-			logger.UeAuthPostLog.Errorw("[Direct Search UDM UEAU]", "error", directErr)
+			logger.UeAuthPostLog.Errorw("[Direct Search UDM UEAU]", "error", logger.SafeErr(directErr))
 		}
 		if directRes != nil {
 			res = directRes
@@ -415,12 +436,12 @@ func logConfirmFailureAndInformUDM(id string, authType models.AuthType, servingN
 	case models.AUTHTYPE__5_G_AKA:
 		logger.Auth5gAkaComfirmLog.Infow("Log confirm failure and inform UDM", "error", errStr)
 		if sendErr := sendAuthResultToUDM(id, authType, false, servingNetworkName, udmUrl); sendErr != nil {
-			logger.Auth5gAkaComfirmLog.Infow("Log confirm failure and inform UDM", "error", sendErr)
+			logger.Auth5gAkaComfirmLog.Infow("Log confirm failure and inform UDM", "error", logger.SafeErr(sendErr))
 		}
 	case models.AUTHTYPE_EAP_AKA_PRIME:
 		logger.EapAuthComfirmLog.Infow("Log confirm failure and inform UDM", "error", errStr)
 		if sendErr := sendAuthResultToUDM(id, authType, false, servingNetworkName, udmUrl); sendErr != nil {
-			logger.EapAuthComfirmLog.Infow("Log confirm failure and inform UDM", "error", sendErr)
+			logger.EapAuthComfirmLog.Infow("Log confirm failure and inform UDM", "error", logger.SafeErr(sendErr))
 		}
 	}
 }
